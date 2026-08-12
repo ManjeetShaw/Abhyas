@@ -32,6 +32,41 @@ const userSchema = new mongoose.Schema(
     },
     resetPasswordToken: String,
     resetPasswordExpires: Date,
+
+    // --- Enterprise: RBAC, organization membership, account status ------
+    // Additive fields — existing user docs default to "user"/active/no-org,
+    // i.e. today's behavior for every current account.
+    role: {
+      type: String,
+      enum: ["user", "org_admin", "admin"],
+      default: "user",
+    },
+    organization: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Organization",
+      default: null,
+    },
+    status: {
+      type: String,
+      enum: ["active", "suspended"],
+      default: "active",
+    },
+    // Opt-in public candidate profile (e.g. abhyas.app/p/:slug) — off by
+    // default, never exposes data unless the user explicitly enables it.
+    publicProfile: {
+      enabled: { type: Boolean, default: false },
+      slug: { type: String, default: null, unique: true, sparse: true },
+    },
+
+    // --- Gamification (additive — existing documents default cleanly) ---
+    gamification: {
+      xp: { type: Number, default: 0 },
+      streak: { type: Number, default: 0 },
+      longestStreak: { type: Number, default: 0 },
+      totalCompleted: { type: Number, default: 0 },
+      badges: { type: [String], default: [] },
+      lastActiveDate: { type: Date, default: null },
+    },
   },
   { timestamps: true }
 );

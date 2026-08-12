@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import api from "../services/api";
 import { useVoice } from "../hooks/useVoice";
+import { useNotify } from "../contexts/NotificationContext";
+import { useDraftAutoSave, loadDraft, clearDraft } from "../hooks/useDraftAutoSave";
 
 const statusLabel = {
   created: "Just started",
@@ -50,6 +52,16 @@ export default function InterviewRoom() {
   const [error, setError] = useState("");
   const [voiceModeOn, setVoiceModeOn] = useState(false);
   const lastSpokenQuestionRef = useRef(null);
+  const notify = useNotify();
+  const [bookmarkedIds, setBookmarkedIds] = useState(() => new Set());
+  const [notesDraft, setNotesDraft] = useState("");
+  const [notesSaving, setNotesSaving] = useState(false);
+  const [scorecard, setScorecard] = useState(null);
+  const [scorecardLoading, setScorecardLoading] = useState(false);
+
+  // Reliability: auto-save the in-progress answer so a crash/accidental
+  // tab close doesn't lose what the candidate was typing.
+  useDraftAutoSave(id, answer);
 
   const voice = useVoice();
 
@@ -57,6 +69,16 @@ export default function InterviewRoom() {
     try {
       const { data } = await api.get(`/interview/${id}`);
       setInterview(data.interview);
+      setNotesDraft(data.interview.notes || "");
+
+      // Crash recovery: if there's an unsent draft answer for this
+      // interview from a previous session, restore it and let the
+      // candidate know, rather than silently losing it.
+      const draft = loadDraft(id);
+      if (draft && data.interview.status !== "completed") {
+        setAnswer(draft);
+        notify("Restored your unsaved answer from last time", { type: "info" });
+      }
     } catch (err) {
       setError(err.response?.data?.message || "Could not load interview");
     } finally {
@@ -67,6 +89,21 @@ export default function InterviewRoom() {
   useEffect(() => {
     fetchInterview();
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  useEffect(() => {
+    // Fetch which questions on this interview are already bookmarked, so
+    // the star icon reflects existing state instead of always starting
+    // unfilled. Best-effort — a failure here shouldn't block the page.
+    api
+      .get("/bookmarks")
+      .then(({ data }) => {
+        const ids = new Set(
+          data.bookmarks.filter((b) => String(b.interview) === id).map((b) => b.questionId)
+        );
+        setBookmarkedIds(ids);
+      })
+      .catch(() => {});
   }, [id]);
 
   useEffect(() => {
@@ -98,7 +135,19 @@ export default function InterviewRoom() {
       const { data } = await api.post(`/interview/${id}/answer`, payload);
       setInterview(data.interview);
       setAnswer("");
+      clearDraft(id);
       voice.setTranscript("");
+
+      if (data.gamification) {
+        const { xpGained, newlyUnlocked, streak } = data.gamification;
+        notify(`+${xpGained} XP earned! ${streak > 1 ? `🔥 ${streak}-day streak` : ""}`, {
+          type: "success",
+          icon: "✨",
+        });
+        newlyUnlocked?.forEach((badge) => {
+          notify(`Badge unlocked: ${badge.label}`, { type: "success", icon: "🏆", duration: 6000 });
+        });
+      }
     } catch (err) {
       setError(err.response?.data?.message || "Could not submit answer");
     } finally {
@@ -112,6 +161,79 @@ export default function InterviewRoom() {
       voice.stopListening();
     }
     setVoiceModeOn((v) => !v);
+  };
+
+  const toggleBookmark = async (question) => {
+    const questionId = question._id;
+    const alreadyBookmarked = bookmarkedIds.has(questionId);
+    try {
+      if (alreadyBookmarked) {
+        // We don't have the bookmark's own _id client-side without another
+        // lookup; re-fetch to find it rather than tracking two id spaces.
+        const { data } = await api.get("/bookmarks");
+        const match = data.bookmarks.find((b) => b.questionId === questionId);
+        if (match) await api.delete(`/bookmarks/${match._id}`);
+        setBookmarkedIds((prev) => {
+          const next = new Set(prev);
+          next.delete(questionId);
+          return next;
+        });
+        notify("Bookmark removed", { type: "info" });
+      } else {
+        await api.post("/bookmarks", { interviewId: id, questionId });
+        setBookmarkedIds((prev) => new Set(prev).add(questionId));
+        notify("Question bookmarked", { type: "success", icon: "⭐" });
+      }
+    } catch (err) {
+      notify(err.response?.data?.message || "Could not update bookmark", { type: "error" });
+    }
+  };
+
+  const saveNotes = async () => {
+    setNotesSaving(true);
+    try {
+      const { data } = await api.patch(`/interview/${id}/notes`, { notes: notesDraft });
+      setInterview(data.interview);
+      notify("Notes saved", { type: "success" });
+    } catch (err) {
+      notify(err.response?.data?.message || "Could not save notes", { type: "error" });
+    } finally {
+      setNotesSaving(false);
+    }
+  };
+
+  const downloadTranscript = async () => {
+    try {
+      const { data } = await api.get(`/interview/${id}/transcript`);
+      const blob = new Blob([data.transcript], { type: "text/plain" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `interview-transcript-${id}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      notify(err.response?.data?.message || "Could not download transcript", { type: "error" });
+    }
+  };
+
+  const loadScorecard = async () => {
+    if (scorecard) {
+      setScorecard(null); // toggle off if already shown
+      return;
+    }
+    setScorecardLoading(true);
+    try {
+      const { data } = await api.get(`/interview/${id}/scorecard`);
+      setScorecard(data.scorecard);
+      if (!data.scorecard) notify("No scored answers yet to build a scorecard from", { type: "info" });
+    } catch (err) {
+      notify(err.response?.data?.message || "Could not load scorecard", { type: "error" });
+    } finally {
+      setScorecardLoading(false);
+    }
   };
 
   if (loading) return <div className="center-screen">Loading...</div>;
@@ -165,7 +287,21 @@ export default function InterviewRoom() {
         <div className="qa-history">
           {answeredQuestions.map((q, i) => (
             <div className="panel qa-turn" key={q._id || i}>
-              <p className="muted">Interviewer</p>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                <p className="muted">Interviewer</p>
+                {q._id && (
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    onClick={() => toggleBookmark(q)}
+                    aria-pressed={bookmarkedIds.has(q._id)}
+                    aria-label={bookmarkedIds.has(q._id) ? "Remove bookmark" : "Bookmark this question"}
+                    title={bookmarkedIds.has(q._id) ? "Bookmarked" : "Bookmark this question"}
+                  >
+                    {bookmarkedIds.has(q._id) ? "⭐" : "☆"}
+                  </button>
+                )}
+              </div>
               <div className="question-bubble">{q.question}</div>
 
               <p className="muted" style={{ marginTop: 14 }}>
@@ -247,6 +383,68 @@ export default function InterviewRoom() {
             <Link to="/interviews" className="ghost-btn as-link">
               View History
             </Link>
+            <button type="button" className="ghost-btn" onClick={downloadTranscript}>
+              ⬇️ Download Transcript
+            </button>
+            <button type="button" className="ghost-btn" onClick={loadScorecard} disabled={scorecardLoading}>
+              {scorecardLoading ? "Loading..." : scorecard ? "Hide Scorecard" : "📋 Recruiter Scorecard"}
+            </button>
+          </div>
+
+          {scorecard && (
+            <div className="summary-section panel" style={{ marginTop: "1.5rem", textAlign: "left" }}>
+              <h4>📋 Recruiter Scorecard</h4>
+              <div className="badge-row" style={{ marginBottom: "0.75rem" }}>
+                <span className="badge badge-accent">{scorecard.recommendation}</span>
+                <span className="badge">Overall: {scorecard.overallScore}/100</span>
+                {scorecard.company && <span className="badge">{scorecard.company}</span>}
+              </div>
+              <div className="stat-grid">
+                <div className="stat-card">
+                  <span className="stat-value">{scorecard.competencies.communication}</span>
+                  <span className="muted small">Communication</span>
+                </div>
+                <div className="stat-card">
+                  <span className="stat-value">{scorecard.competencies.technicalDepth}</span>
+                  <span className="muted small">Technical Depth</span>
+                </div>
+                <div className="stat-card">
+                  <span className="stat-value">{scorecard.competencies.thoroughness}</span>
+                  <span className="muted small">Thoroughness</span>
+                </div>
+                <div className="stat-card">
+                  <span className="stat-value">{scorecard.competencies.confidence}</span>
+                  <span className="muted small">Confidence</span>
+                </div>
+              </div>
+              {scorecard.strengths?.length > 0 && (
+                <p><b>Strengths:</b> {scorecard.strengths.join(", ")}</p>
+              )}
+              {scorecard.weakAreas?.length > 0 && (
+                <p><b>Areas to improve:</b> {scorecard.weakAreas.join(", ")}</p>
+              )}
+            </div>
+          )}
+
+          <div className="summary-section" style={{ marginTop: "1.5rem", textAlign: "left" }}>
+            <h4>📝 Personal Notes</h4>
+            <textarea
+              className="form-textarea"
+              rows={4}
+              value={notesDraft}
+              onChange={(e) => setNotesDraft(e.target.value)}
+              placeholder="Jot down what you want to remember or improve next time..."
+              style={{ width: "100%" }}
+            />
+            <button
+              type="button"
+              className="primary-btn"
+              onClick={saveNotes}
+              disabled={notesSaving}
+              style={{ marginTop: "0.5rem" }}
+            >
+              {notesSaving ? "Saving..." : "Save Notes"}
+            </button>
           </div>
         </div>
       ) : (

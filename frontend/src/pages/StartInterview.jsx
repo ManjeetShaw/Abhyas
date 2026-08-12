@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import api from "../services/api";
 
 const TYPES = ["Technical", "HR", "Behavioral", "System Design"];
@@ -10,16 +10,25 @@ const PERSONALITIES = [
   { name: "Strict FAANG Interviewer", blurb: "Rigorous, terse, exacting" },
   { name: "Startup Founder", blurb: "Fast-paced, pragmatic, scrappy" },
 ];
+// Purely a prompt-styling hint for the AI — not an endorsement by or
+// affiliation with these companies.
+const COMPANIES = ["", "Google", "Amazon", "Microsoft", "Meta", "Apple", "Netflix"];
 
 export default function StartInterview() {
   const navigate = useNavigate();
-  const [role, setRole] = useState("");
-  const [type, setType] = useState("Technical");
+  const location = useLocation();
+  const [role, setRole] = useState(location.state?.presetRole || "");
+  const [type, setType] = useState(location.state?.presetType || "Technical");
   const [difficulty, setDifficulty] = useState("Medium");
   const [personality, setPersonality] = useState("Senior Engineer");
-  const [codingRound, setCodingRound] = useState(false);
+  const [company, setCompany] = useState("");
+  const [codingRound, setCodingRound] = useState(!!location.state?.presetCoding);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  // Set when arriving from the Bookmarks "Retry these topics" action —
+  // threads the weak topics into the opening question prompt server-side.
+  const retryTopics = location.state?.retryTopics;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -35,7 +44,9 @@ export default function StartInterview() {
         type,
         difficulty,
         personality,
+        company: company || undefined,
         codingRound: type === "Technical" ? codingRound : false,
+        ...(retryTopics?.length ? { retryTopics } : {}),
       });
       navigate(`/interview/${data.interview._id}`);
     } catch (err) {
@@ -56,6 +67,12 @@ export default function StartInterview() {
 
       <form className="panel start-interview-form" onSubmit={handleSubmit}>
         {error && <div className="error-banner">{error}</div>}
+
+        {retryTopics?.length > 0 && (
+          <div className="info-banner">
+            🔁 Retrying weak topics: <b>{retryTopics.join(", ")}</b>
+          </div>
+        )}
 
         <label>
           Target Role
@@ -109,6 +126,17 @@ export default function StartInterview() {
             </button>
           ))}
         </div>
+
+        <label>
+          Company Style <span className="muted small">(optional)</span>
+          <select value={company} onChange={(e) => setCompany(e.target.value)} className="form-select">
+            {COMPANIES.map((c) => (
+              <option key={c || "none"} value={c}>
+                {c || "Generic — no specific style"}
+              </option>
+            ))}
+          </select>
+        </label>
 
         {type === "Technical" && (
           <label className="checkbox-row">

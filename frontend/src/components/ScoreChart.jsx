@@ -1,12 +1,22 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, memo } from "react";
 import Chart from "chart.js/auto";
 
-export default function ScoreChart({ data }) {
+function ScoreChart({ data }) {
   const canvasRef = useRef(null);
   const chartRef = useRef(null);
 
+  // Derive the arrays Chart.js needs once per `data` change, not on every
+  // render (e.g. when a sibling component re-renders this stays cached).
+  const chartData = useMemo(() => {
+    if (!data?.length) return null;
+    return {
+      labels: data.map((d) => new Date(d.date).toLocaleDateString()),
+      scores: data.map((d) => d.score),
+    };
+  }, [data]);
+
   useEffect(() => {
-    if (!canvasRef.current || !data?.length) return;
+    if (!canvasRef.current || !chartData) return;
 
     if (chartRef.current) {
       chartRef.current.destroy();
@@ -15,11 +25,11 @@ export default function ScoreChart({ data }) {
     chartRef.current = new Chart(canvasRef.current, {
       type: "line",
       data: {
-        labels: data.map((d) => new Date(d.date).toLocaleDateString()),
+        labels: chartData.labels,
         datasets: [
           {
             label: "Score",
-            data: data.map((d) => d.score),
+            data: chartData.scores,
             borderColor: "#6c5ce7",
             backgroundColor: "rgba(108, 92, 231, 0.15)",
             tension: 0.3,
@@ -49,11 +59,13 @@ export default function ScoreChart({ data }) {
     });
 
     return () => chartRef.current?.destroy();
-  }, [data]);
+  }, [chartData]);
 
-  if (!data?.length) {
+  if (!chartData) {
     return <p className="muted">Complete a few interviews to see your progress here.</p>;
   }
 
   return <canvas ref={canvasRef} height={220}></canvas>;
 }
+
+export default memo(ScoreChart);

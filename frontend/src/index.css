@@ -4,11 +4,25 @@
   --border: #262834;
   --text: #e7e8ec;
   --muted: #9a9ca8;
-  --accent: #6c5ce7;
-  --accent-hover: #7d6ff2;
+  --accent: #f2a93c;
+  --accent-hover: #d9932a;
+  --accent-text: #1a1204;
   --error: #ff5c5c;
-  --success: #2ecc71;
+  --success: #34d1b4;
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+:root[data-theme="light"] {
+  --bg: #f7f7fa;
+  --surface: #ffffff;
+  --border: #e3e4ea;
+  --text: #1a1b23;
+  --muted: #6b6d7d;
+  --accent: #d9932a;
+  --accent-hover: #c17f1c;
+  --accent-text: #1a1204;
+  --error: #d63e3e;
+  --success: #1f9d55;
 }
 
 * {
@@ -18,6 +32,7 @@
 body {
   margin: 0;
   background: var(--bg);
+  transition: background 0.2s ease, color 0.2s ease;
   color: var(--text);
 }
 
@@ -46,6 +61,11 @@ body {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+h1 {
+  font-family: "Fraunces", Georgia, serif;
+  font-weight: 600;
 }
 
 .auth-card h1 {
@@ -89,7 +109,7 @@ input:focus {
 
 button {
   background: var(--accent);
-  color: white;
+  color: var(--accent-text);
   border: none;
   border-radius: 8px;
   padding: 11px;
@@ -159,7 +179,7 @@ button:disabled {
 }
 
 .info-banner {
-  background: rgba(108, 92, 231, 0.12);
+  background: rgba(242, 169, 60, 0.12);
   border: 1px solid var(--accent);
   color: var(--text);
   padding: 8px 12px;
@@ -215,7 +235,7 @@ button:disabled {
 }
 
 .chip {
-  background: rgba(108, 92, 231, 0.15);
+  background: rgba(242, 169, 60, 0.15);
   border: 1px solid var(--accent);
   color: var(--text);
   padding: 4px 10px;
@@ -360,6 +380,7 @@ button.danger:hover {
 
 .primary-btn {
   background: var(--accent);
+  color: var(--accent-text);
   display: inline-block;
   text-align: center;
   text-decoration: none;
@@ -430,7 +451,7 @@ button.danger:hover {
 }
 
 .badge-accent {
-  background: rgba(108, 92, 231, 0.18);
+  background: rgba(242, 169, 60, 0.18);
   color: var(--accent-hover);
 }
 
@@ -494,7 +515,7 @@ button.danger:hover {
 
 .option-card.selected {
   border-color: var(--accent);
-  background: rgba(108, 92, 231, 0.15);
+  background: rgba(242, 169, 60, 0.15);
   color: var(--text);
 }
 
@@ -539,7 +560,7 @@ button.danger:hover {
 }
 
 .answer-bubble {
-  background: rgba(108, 92, 231, 0.1);
+  background: rgba(242, 169, 60, 0.1);
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 14px 16px;
@@ -703,7 +724,7 @@ button.danger:hover {
 .voice-toggle.on {
   border-color: var(--accent);
   color: var(--text);
-  background: rgba(108, 92, 231, 0.15);
+  background: rgba(242, 169, 60, 0.15);
 }
 
 .interviewer-row {
@@ -901,4 +922,207 @@ button.danger:hover {
 
 .code-bubble code {
   white-space: pre;
+}
+
+/* ---------- Profile / Account Settings / Help ---------- */
+
+.profile-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.profile-avatar-lg {
+  width: 56px;
+  height: 56px;
+  font-size: 18px;
+}
+
+.profile-detail-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 420px;
+}
+
+.faq-item {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.faq-item:last-child {
+  border-bottom: none;
+}
+
+.faq-item h3 {
+  font-size: 15px;
+  margin: 0 0 6px;
+}
+
+.faq-item p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+/* --- Accessibility: skip link + visible focus rings --- */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  background: var(--accent);
+  color: var(--accent-text);
+  padding: 0.75rem 1.25rem;
+  border-radius: 0 0 8px 0;
+  z-index: 10000;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  left: 0;
+}
+
+/* Only show focus rings for keyboard navigation, not mouse clicks, while
+   still guaranteeing every interactive element has one when needed. */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* --- Shared: select inputs, tab navigation (AI Tools, Admin, Org dashboards) --- */
+.form-select {
+  width: 100%;
+  padding: 0.65rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.95rem;
+  margin-top: 0.4rem;
+}
+
+.form-textarea {
+  padding: 0.65rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.95rem;
+  font-family: inherit;
+  resize: vertical;
+}
+
+.tab-bar {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.75rem;
+}
+
+.tab-btn {
+  padding: 0.5rem 1rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.tab-btn.active {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.stat-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1rem 1.25rem;
+}
+
+.stat-card .stat-value {
+  font-size: 1.6rem;
+  font-weight: 700;
+  display: block;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.data-table th,
+.data-table td {
+  text-align: left;
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.data-table th {
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.flashcard {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.25rem;
+  min-height: 140px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  cursor: pointer;
+  perspective: 1000px;
+}
+
+.flashcard-front {
+  font-weight: 600;
+}
+
+.flashcard-back {
+  color: var(--muted);
+  font-size: 0.9rem;
 }
