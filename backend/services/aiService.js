@@ -3,8 +3,9 @@
 // Falls back to safe static responses if the Groq call fails for any
 // reason — so the app never breaks even without a working key.
 
+
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
-const GROQ_MODEL = "llama-3.3-70b-versatile";
+const GROQ_MODEL = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
 
 function extractJson(text) {
   const cleaned = text.replace(/```json|```/g, "").trim();
@@ -38,7 +39,7 @@ async function callGroq(prompt) {
       model: GROQ_MODEL,
       messages: [{ role: "user", content: prompt }],
       temperature: 0.8,
-      max_tokens: 400,
+      max_tokens: 700,
     }),
   });
 
